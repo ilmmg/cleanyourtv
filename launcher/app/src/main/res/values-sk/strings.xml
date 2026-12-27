@@ -86,6 +86,7 @@
     <string name="dock_edit_hint">Vyberte miesto v doku, ktoré chcete zmeniť, a stlačte OK. Späť ukončí úpravy.</string>
     <string name="dock_edit_pick_app">Teraz vyberte aplikáciu, ktorú tam chcete dať, a stlačte OK. Späť vyberie iné miesto.</string>
     <string name="tile_add_to_dock">Pridať do doku</string>
+    <string name="tile_remove_from_dock">Odstrániť z doku</string>
     <string name="tile_replace_in_dock">Nahradiť inou aplikáciou</string>
     <string name="dock_edit_pick_place">Vyberte miesto v doku pre túto aplikáciu a stlačte OK. Späť zruší.</string>
     <string name="reorder">Zmeniť poradie aplikácií</string>

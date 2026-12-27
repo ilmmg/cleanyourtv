@@ -14,7 +14,9 @@ import androidx.recyclerview.widget.RecyclerView;
 /** Draws the tvOS style lighter band behind the first (dock) row and adds a gap below it. */
 public class DockDecoration extends RecyclerView.ItemDecoration {
 
-    private final int dockSize;
+    int dockSize;
+    /** responsive_dock: the band's padding all round is DockSlots.GAP of a tile's width, the same as the gap between tiles. */
+    boolean responsive;
     private final float density;
     private final Paint band = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint edge = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -80,7 +82,8 @@ public class DockDecoration extends RecyclerView.ItemDecoration {
                                @NonNull RecyclerView.State state) {
         int pos = parent.getChildAdapterPosition(view);
         if (pos >= 0 && (singleRow || pos < dockSize)) {
-            outRect.top = (int) (6 * density);
+            outRect.top = responsive ? DockSlots.topOffsetPx(view.findViewById(R.id.card).getLayoutParams().width, density)
+                    : (int) (6 * density);
             outRect.bottom = (int) (12 * density);
         }
     }
@@ -119,12 +122,13 @@ public class DockDecoration extends RecyclerView.ItemDecoration {
         float sidePad = 22 * density;
         float side = Math.max(0f, Math.min(sidePad, Math.min(rect.left, parent.getWidth() - rect.right) - density));
         float radius = AppAdapter.cornerRadius(cardWidth, density);
-        if (evenPadding) {
+        if (evenPadding || responsive) {
             // The same padding on all four sides, so the band's corners are concentric with the tiles' everywhere.
             int inner = parent.getWidth() - parent.getPaddingLeft() - parent.getPaddingRight();
             // A single row's tiles can run off the screen, so only its top limits the padding; its ends are clamped below.
             float room = (singleRow ? rect.top : Math.min(rect.top, Math.min(rect.left, parent.getWidth() - rect.right))) - density;
-            float even = evenPaddingPx(inner, dockSize, cardWidth, room);
+            float even = responsive ? Math.max(0f, Math.min(DockSlots.gapPx(cardWidth), room))
+                    : evenPaddingPx(inner, dockSize, cardWidth, room);
             rect.inset(-even, -even);
             radius = radiusPx(radius, even);
         } else {

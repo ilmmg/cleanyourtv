@@ -101,6 +101,7 @@
     <string name="dock_edit_hint">Değiştirilecek dock yerini seçip OK tuşuna basın. Bitirmek için Geri.</string>
     <string name="dock_edit_pick_app">Şimdi oraya konacak uygulamayı seçip OK tuşuna basın. Başka bir yer seçmek için Geri.</string>
     <string name="tile_add_to_dock">Dock\'a ekle</string>
+    <string name="tile_remove_from_dock">Dock\'tan kaldır</string>
     <string name="tile_replace_in_dock">Başka bir uygulamayla değiştir</string>
     <string name="dock_edit_pick_place">Bu uygulama için bir dock yeri seçip OK tuşuna basın. İptal için Geri.</string>
     <string name="reorder">Uygulamaları sırala</string>

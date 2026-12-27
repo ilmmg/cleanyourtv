@@ -190,6 +190,8 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     private final int dockSize;
     /** config dock_row: false makes the dock apps the first tiles of one plain grid (names shown, no empty slots). */
     private final boolean dockRow;
+    /** config responsive_dock: the dock row adapts its slot count and tile width to the exact number of docked apps. */
+    private final boolean responsiveDock;
     /** config single_row: tiles sit in one sideways row, each as wide as a grid column would be. */
     private final boolean singleRow;
     /** config always_show_names: the alpha of an unfocused tile's name (0 hides it). */
@@ -201,7 +203,7 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     /** Grid apps fill the dock slots dock_apps leaves free (config.xml, fill_dock). */
     private final boolean fillDock;
     /** Dock apps found at the last reload, and the empty slots after them. */
-    private int docked, emptySlots;
+    int docked, emptySlots;
     /** Never shown as tiles (res/values/config.xml, hidden_apps). */
     private final Set<String> hidden;
     /** Apps pre-seeded into the App library's "added" set (config.xml library_apps); empty by default. */
@@ -245,6 +247,7 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         this.rowsBelowDock = cfg.rowsBelowDock;
         this.dockTitle = cfg.dockTitle;
         this.dockRow = cfg.dockRow;
+        this.responsiveDock = cfg.responsiveDock && cfg.dockRow && !cfg.singleRow;
         this.singleRow = cfg.singleRow;
         this.restNameAlpha = cfg.alwaysShowNames ? 0.75f : 0f;
         this.cinematic = cfg.cinematicHome;
@@ -347,7 +350,8 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         }
         docked = 0;
         while (docked < fresh.size() && isDocked(fresh.get(docked))) docked++;
-        emptySlots = dockRow && !reordering ? DockSlots.empty(docked, dockSize, fresh.size(), fillDock) : 0;
+        if (responsiveDock && savedDocked < 0 && docked == 0) docked = Math.min(dockSize, fresh.size());
+        emptySlots = dockRow && !responsiveDock && !reordering ? DockSlots.empty(docked, dockSize, fresh.size(), fillDock) : 0;
         for (int i = 0; i < emptySlots; i++) {
             fresh.add(docked + i, new Entry(Entry.EMPTY, "", new ComponentName(ctx, "empty-dock-slot-" + i),
                     null, null, null, 0));
@@ -489,44 +493,76 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         float density = parent.getResources().getDisplayMetrics().density;
         int width = parent.getWidth() > 0 ? parent.getWidth() : parent.getMeasuredWidth();
         int inner = width - parent.getPaddingLeft() - parent.getPaddingRight();
-        int w = tileWidthPx(inner, parent.getHeight(), dockSize, rowsBelowDock, dockTitle, dockRow, density), h = tileHeightPx(w);
-        View card = v.findViewById(R.id.card);
-        ViewGroup.LayoutParams cardLp = card.getLayoutParams();
-        cardLp.width = w;
-        cardLp.height = h;
-        card.setLayoutParams(cardLp);
-        View name = v.findViewById(R.id.name);
-        ViewGroup.MarginLayoutParams nameLp = (ViewGroup.MarginLayoutParams) name.getLayoutParams();
-        nameLp.width = w;
-        nameLp.topMargin = h + Math.round((dockRow ? 7 : 4) * density);
+        Holder holder = new Holder(v, listener, animations, advancedEffects, reducedMotion, restNameAlpha, focusOvershoot);
         if (!dockRow) {
-            // Compact spacing (COMPACT_ITEM_EXTRA_DP): 4dp item padding and a 20dp name instead of 8dp and 22dp.
-            nameLp.height = Math.round(20 * density);
             int pad = Math.round(4 * density);
             v.setPadding(v.getPaddingLeft(), pad, v.getPaddingRight(), pad);
         }
-        name.setLayoutParams(nameLp);
         // A sideways row would stretch a match_parent item across the whole screen: give it a grid column's width.
         if (singleRow) v.getLayoutParams().width = inner / dockSize;
+        sizeHolder(holder, tileWidthPx(inner, parent.getHeight(), dockSize, rowsBelowDock, dockTitle, dockRow, density), 0, 0, density);
+        return holder;
+    }
+
+    private void sizeHolder(Holder h, int w, int lm, int rm, float density) {
+        if (h.boundWidth == w && h.boundLm == lm && h.boundRm == rm) return;
+        h.boundWidth = w;
+        h.boundLm = lm;
+        h.boundRm = rm;
+        int th = tileHeightPx(w);
+        FrameLayout.LayoutParams cardLp = (FrameLayout.LayoutParams) h.card.getLayoutParams();
+        cardLp.width = w;
+        cardLp.height = th;
+        cardLp.leftMargin = lm;
+        cardLp.rightMargin = rm;
+        h.card.setLayoutParams(cardLp);
+        FrameLayout.LayoutParams nameLp = (FrameLayout.LayoutParams) h.name.getLayoutParams();
+        nameLp.width = w;
+        nameLp.leftMargin = lm;
+        nameLp.rightMargin = rm;
+        nameLp.topMargin = th + Math.round((dockRow ? 7 : 4) * density);
+        if (!dockRow) nameLp.height = Math.round(20 * density);
+        h.name.setLayoutParams(nameLp);
+        FrameLayout.LayoutParams iconLp = (FrameLayout.LayoutParams) h.icon.getLayoutParams();
         if (uniformTiles) {
             // tvOS-style tile: a large centred mark, no caption inside the card.
-            View icon = v.findViewById(R.id.icon);
-            FrameLayout.LayoutParams iconLp = (FrameLayout.LayoutParams) icon.getLayoutParams();
-            iconLp.width = iconLp.height = Math.round(h * ICON_SHARE);
+            iconLp.width = iconLp.height = Math.round(th * ICON_SHARE);
             iconLp.bottomMargin = 0;
-            icon.setLayoutParams(iconLp);
-        } else if (h < Math.round(DESIGN_H_DP * density)) {
-            // Shrunk tiles (e.g. 5 or 6 columns): scale icon and bottom margin proportionally with tile height so the label does not overlap the icon.
-            View icon = v.findViewById(R.id.icon);
-            FrameLayout.LayoutParams iconLp = (FrameLayout.LayoutParams) icon.getLayoutParams();
-            float scale = (float) h / (DESIGN_H_DP * density);
-            iconLp.width = iconLp.height = Math.round(48f * density * scale);
-            iconLp.bottomMargin = Math.round(14f * density * scale);
-            icon.setLayoutParams(iconLp);
-            View label = v.findViewById(R.id.label);
-            label.setPadding(label.getPaddingLeft(), label.getPaddingTop(), label.getPaddingRight(), Math.round(4f * density));
+        } else {
+            float s = Math.min(1f, th / (DESIGN_H_DP * density));
+            iconLp.width = iconLp.height = Math.round(48f * density * s);
+            iconLp.bottomMargin = Math.round(14f * density * s);
+            h.label.setPadding(h.label.getPaddingLeft(), h.label.getPaddingTop(), h.label.getPaddingRight(), Math.round((s < 1f ? 4f : 8f) * density));
         }
-        return new Holder(v, listener, animations, advancedEffects, reducedMotion, restNameAlpha, focusOvershoot);
+        h.icon.setLayoutParams(iconLp);
+        h.card.invalidateOutline();
+    }
+
+    void refreshSizes() {
+        if (!items.isEmpty()) notifyItemRangeChanged(0, items.size());
+    }
+
+    int dockSlots() {
+        return responsiveDock ? docked : dockSize;
+    }
+
+    /** The grid, for sizing a tile before its view has a parent (a first bind comes before attaching). */
+    private RecyclerView host;
+
+    @Override
+    public void onAttachedToRecyclerView(@NonNull RecyclerView rv) {
+        host = rv;
+    }
+
+    @Override
+    public void onDetachedFromRecyclerView(@NonNull RecyclerView rv) {
+        host = null;
+    }
+
+    int dockTileWidthPx(int inner, int gridHeight, float density) {
+        int gridW = tileWidthPx(inner, gridHeight, dockSize, rowsBelowDock, dockTitle, dockRow, density);
+        return !responsiveDock || docked <= 0 ? gridW
+                : DockSlots.responsiveTileWidthPx(inner, gridHeight, docked, rowsBelowDock, itemHeightPx(tileHeightPx(gridW), density), dockTitle, density);
     }
 
     @Override
@@ -551,7 +587,27 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         h.name.setText(e.name);
         // The dock has no labels, unless always_show_names asks for them (DockDecoration then makes room in the band).
         // In a single row every tile is the dock's kind: the big title above names it.
-        boolean dockKind = DockSlots.inDockRow(dockRow, singleRow, position, dockSize);
+        int ds = dockSlots();
+        boolean dockKind = DockSlots.inDockRow(dockRow, singleRow, position, ds);
+        if (responsiveDock && host != null) {
+            View p = host;
+            int inner = (p.getWidth() > 0 ? p.getWidth() : p.getMeasuredWidth()) - p.getPaddingLeft() - p.getPaddingRight();
+            if (inner > 0) {
+                float d = p.getResources().getDisplayMetrics().density;
+                int ph = p.getHeight(), lm = 0, rm = 0;
+                int w = tileWidthPx(inner, ph, dockSize, rowsBelowDock, dockTitle, dockRow, d);
+                if (dockKind) {
+                    // One rule for any count: tiles of width w, a gap of DockSlots.GAP * w between them, the group
+                    // centred on the screen, so the margins to the band's ends equal that gap.
+                    w = dockTileWidthPx(inner, ph, d);
+                    boolean rtl = ctx.getResources().getBoolean(R.bool.rtl_app_grid);
+                    int vi = rtl ? ds - 1 - position : position;
+                    int shift = DockSlots.tileShiftPx(vi, ds, w, inner);
+                    if (shift < 0) { lm = 0; rm = -shift; } else { lm = shift; rm = 0; }
+                }
+                sizeHolder(h, w, lm, rm, d);
+            }
+        }
         h.name.setVisibility(dockKind && restNameAlpha == 0f ? View.INVISIBLE : View.VISIBLE);
         h.inDock = dockKind;
         boolean focused = h.card.isFocused();   // a rebind after reload() can hit the focused tile
@@ -706,9 +762,12 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         items.add(to, items.remove(from));
         notifyItemMoved(from, to);
         // The dock row hides names by position: rebind the tiles whose side of the dock edge changed.
-        if (from < dockSize || to < dockSize) {
-            int lo = Math.min(from, to), hi = Math.max(from, to);
-            notifyItemRangeChanged(lo, hi - lo + 1);
+        int ds = dockSlots();
+        if (from < ds || to < ds || responsiveDock) {
+            int lo = responsiveDock ? 0 : Math.min(from, to);
+            int hi = Math.max(responsiveDock ? ds : 0, Math.max(from, to));
+            if (hi < items.size()) notifyItemRangeChanged(lo, hi - lo + 1);
+            else if (!items.isEmpty()) notifyItemRangeChanged(0, items.size());
         }
     }
 
@@ -728,7 +787,7 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
 
     /** Dock slots that hold an app: the whole dock unless some slots are empty. */
     int dockFilled() {
-        return emptySlots > 0 ? docked : dockSize;
+        return responsiveDock ? docked : emptySlots > 0 ? docked : dockSize;
     }
 
     /** A position focus can land on: an empty dock slot gives the last dock app. */
@@ -997,6 +1056,7 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         final boolean overshoot;
         /** A dock tile: it grows in place without advanced_effects' lift, which reads as off-centre in the band (#2135). */
         boolean inDock;
+        int boundWidth, boundLm, boundRm;
 
         Holder(View v, TileListener listener, boolean animations, boolean advancedEffects,
                boolean reducedMotion, float restNameAlpha, boolean overshoot) {

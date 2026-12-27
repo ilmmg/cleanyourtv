@@ -362,6 +362,11 @@
          so its corners are concentric with the tiles' and the spacing reads even. false (the default) keeps the fixed
          14dp above and below, up to 22dp at the sides and 26dp corners. Can also be set with "dock_even_padding": true in a theme's config.json. -->
     <bool name="dock_even_padding">false</bool>
+    <!-- The dock resizes its tiles and band to match the exact number of docked apps instead of keeping a fixed
+         columns count: removing apps grows the remaining dock tiles (up to 250dp, centred with even gaps), adding
+         apps shrinks them to fit, and holding OK on a dock tile offers Remove from dock. Needs dock_row, ignored
+         with single_row. Can also be set with "responsive_dock": true in a theme's config.json. -->
+    <bool name="responsive_dock">false</bool>
     <!-- A reorder button (two arrows) in the top bar. Off by default: reordering is also in the Settings
          button's long-press menu, so it needs no extra button on screen. -->
     <bool name="reorder_button">false</bool>

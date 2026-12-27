@@ -103,6 +103,7 @@
     <string name="dock_edit_hint">Izberite mesto med priljubljenimi in pritisnite OK. Za konec pritisnite Nazaj.</string>
     <string name="dock_edit_pick_app">Izberite aplikacijo za to mesto in pritisnite OK. S tipko Nazaj se vrnete na izbiro mesta.</string>
     <string name="tile_add_to_dock">Dodaj med priljubljene</string>
+    <string name="tile_remove_from_dock">Odstrani iz priljubljenih</string>
     <string name="tile_replace_in_dock">Zamenjaj z drugo aplikacijo</string>
     <string name="dock_edit_pick_place">Med priljubljenimi izberite mesto za aplikacijo in pritisnite OK. Za preklic pritisnite Nazaj.</string>
     <string name="reorder">Prerazporedi aplikacije</string>

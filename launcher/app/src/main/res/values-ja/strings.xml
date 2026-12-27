@@ -101,6 +101,7 @@
     <string name="dock_edit_hint">変更するドックの位置を選んでOKを押してください。戻るで終了します。</string>
     <string name="dock_edit_pick_app">次に、そこへ置くアプリを選んでOKを押してください。戻るで別の位置を選びます。</string>
     <string name="tile_add_to_dock">ドックに追加</string>
+    <string name="tile_remove_from_dock">ドックから削除</string>
     <string name="tile_replace_in_dock">別のアプリに置き換え</string>
     <string name="dock_edit_pick_place">このアプリを置くドックの位置を選んでOKを押してください。戻るでキャンセルします。</string>
     <string name="reorder">アプリを並べ替え</string>

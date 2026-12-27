@@ -105,4 +105,68 @@ public class DockSlotsTest {
         assertEquals(4, DockSlots.focusable(4, 3, 1));
         assertEquals(3, DockSlots.focusable(3, 4, 0));
     }
+
+    @Test public void lcmAlignsAnyDockCountWithGridColumns() {
+        assertEquals(42, DockSlots.lcm(7, 6));
+        assertEquals(30, DockSlots.lcm(5, 6));
+        assertEquals(12, DockSlots.lcm(4, 6));
+        assertEquals(6, DockSlots.lcm(3, 6));
+        assertEquals(6, DockSlots.lcm(1, 6));
+    }
+
+    @Test public void mapColumnPreservesVisualAlignmentBetweenRows() {
+        assertEquals(0, DockSlots.mapColumn(0, 3, 6));
+        assertEquals(3, DockSlots.mapColumn(1, 3, 6));
+        assertEquals(5, DockSlots.mapColumn(2, 3, 6));
+        assertEquals(0, DockSlots.mapColumn(0, 6, 2));
+        assertEquals(0, DockSlots.mapColumn(2, 6, 2));
+        assertEquals(1, DockSlots.mapColumn(3, 6, 2));
+        assertEquals(1, DockSlots.mapColumn(5, 6, 2));
+    }
+
+    @Test public void responsiveTilesGrowWhenAppsLeaveAndShrinkWhenAppsJoin() {
+        int w7 = DockSlots.responsiveTileWidthPx(1100, 0, 7, 0, 140, false, 1.33f);
+        int w6 = DockSlots.responsiveTileWidthPx(1100, 0, 6, 0, 140, false, 1.33f);
+        int w5 = DockSlots.responsiveTileWidthPx(1100, 0, 5, 0, 140, false, 1.33f);
+        int w4 = DockSlots.responsiveTileWidthPx(1100, 0, 4, 0, 140, false, 1.33f);
+        int w3 = DockSlots.responsiveTileWidthPx(1100, 0, 3, 0, 140, false, 1.33f);
+        assertTrue(w7 < w6 && w6 < w5 && w5 < w4 && w4 < w3);
+    }
+
+    @Test public void tilesGapsAndBothEndsAlwaysFitTheWidthWithTheSameGap() {
+        for (int n = 1; n <= 12; n++) {
+            int w = DockSlots.responsiveTileWidthPx(1100, 0, n, 0, 140, false, 1.33f);
+            assertTrue("n=" + n, n * w + (n + 1) * DockSlots.gapPx(w) <= 1100 + n);
+        }
+        assertEquals(333, DockSlots.responsiveTileWidthPx(1100, 0, 1, 0, 140, false, 1.33f), 1);
+        assertEquals(333, DockSlots.responsiveTileWidthPx(1100, 0, 2, 0, 140, false, 1.33f), 1);
+    }
+
+    @Test public void responsiveTileShiftCentersWithoutOverlapForAnyCount() {
+        // Simulates Android's FrameLayout CENTER_HORIZONTAL layout:
+        // childLeft = cellLeft + (cellW - w) / 2 + leftMargin - rightMargin.
+        int[] heights = {0, 500};
+        for (int gridH : heights) {
+            int inner = 1160;
+            for (int n = 1; n <= 12; n++) {
+                int w = DockSlots.responsiveTileWidthPx(inner, gridH, n, gridH > 0 ? 2 : 0, 120, false, 1.33f);
+                int gap = DockSlots.gapPx(w);
+                float cellW = inner / (float) n;
+                float[] lefts = new float[n];
+                float[] rights = new float[n];
+                for (int i = 0; i < n; i++) {
+                    int shift = DockSlots.tileShiftPx(i, n, w, inner);
+                    int lm = shift > 0 ? shift : 0;
+                    int rm = shift < 0 ? -shift : 0;
+                    lefts[i] = i * cellW + (cellW - w) / 2f + lm - rm;
+                    rights[i] = lefts[i] + w;
+                }
+                for (int i = 0; i + 1 < n; i++) {
+                    assertTrue("overlap at n=" + n + " i=" + i, rights[i] < lefts[i + 1]);
+                    assertEquals("gap at n=" + n + " i=" + i, gap, lefts[i + 1] - rights[i], 1.5f);
+                }
+                assertEquals("centred at n=" + n, lefts[0], inner - rights[n - 1], 1.5f);
+            }
+        }
+    }
 }

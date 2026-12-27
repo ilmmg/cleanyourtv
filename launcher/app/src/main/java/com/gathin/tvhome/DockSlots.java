@@ -54,4 +54,70 @@ final class DockSlots {
     static int focusable(int position, int docked, int empty) {
         return empty > 0 && position >= docked && position < docked + empty ? docked - 1 : position;
     }
+
+    /** Least common multiple of two positive column counts, so one GridLayoutManager spans D dock tiles and G grid columns. */
+    static int lcm(int a, int b) {
+        if (a <= 0) return Math.max(1, b);
+        if (b <= 0) return a;
+        int x = a, y = b;
+        while (y != 0) {
+            int t = x % y;
+            x = y;
+            y = t;
+        }
+        return (a / x) * b;
+    }
+
+    /** Column in a target row of {@code toCols} visually aligned with {@code index} in a row of {@code fromCols}. */
+    static int mapColumn(int index, int fromCols, int toCols) {
+        if (fromCols <= 0 || toCols <= 0) return 0;
+        if (fromCols == 1) return (toCols - 1) / 2;
+        int clamped = Math.max(0, Math.min(index, fromCols - 1));
+        if (fromCols < toCols) return Math.min(toCols - 1, Math.round(clamped * (toCols - 1f) / (fromCols - 1f)));
+        return Math.min(toCols - 1, (int) ((clamped + 0.5f) * toCols / fromCols));
+    }
+
+    /** The one proportion of the responsive dock: the gap between tiles, and the band's padding all round, as a share of a tile's width. */
+    static final float GAP = 0.14f;
+
+    static int gapPx(int tileWidthPx) {
+        return Math.round(tileWidthPx * GAP);
+    }
+
+    /** DockDecoration's offset above a responsive dock tile: the item's own 8dp padding plus this room makes the band's top padding the gap. */
+    static int topOffsetPx(int tileWidthPx, float density) {
+        return Math.max(Math.round(6 * density), gapPx(tileWidthPx) - Math.round(8 * density));
+    }
+
+    /**
+     * Horizontal margin shift inside a GridLayoutManager cell of width {@code innerWidthPx / dockCount} so that
+     * {@code dockCount} responsive dock tiles of width {@code tileWidthPx} sit centred across {@code innerWidthPx}
+     * with {@link #gapPx(int)} between every pair. FrameLayout adds {@code leftMargin - rightMargin} directly
+     * when centring horizontally, so no factor of 2 is applied.
+     */
+    static int tileShiftPx(int visualIndex, int dockCount, int tileWidthPx, int innerWidthPx) {
+        if (dockCount <= 1 || innerWidthPx <= 0) return 0;
+        return Math.round((visualIndex - (dockCount - 1) / 2f)
+                * (tileWidthPx + gapPx(tileWidthPx) - innerWidthPx / (float) dockCount));
+    }
+
+    /**
+     * Responsive dock tile width for {@code dockCount} apps across {@code innerWidthPx}: the widest at which the tiles, the
+     * gaps between them and the same gap at both ends fit the width, at most 250dp (2 apps are not stretched to half a
+     * screen each), and within the vertical room the dock and the rows under it leave.
+     */
+    static int responsiveTileWidthPx(int innerWidthPx, int gridHeightPx, int dockCount, int rowsBelowDock,
+                                     int gridItemHeightPx, boolean dockTitle, float density) {
+        int maxW = Math.round(250f * density);
+        int minW = Math.round(44f * density);
+        if (innerWidthPx <= 0 || dockCount <= 0) return Math.round(AppAdapter.DESIGN_W_DP * density);
+        int w = Math.max(minW, Math.min(maxW, (int) (innerWidthPx / (dockCount + (dockCount + 1) * GAP))));
+        if (gridHeightPx <= 0) return w;
+        float reserved = (AppAdapter.DOCK_EXTRA_DP + AppAdapter.BOTTOM_ROOM_DP
+                + (dockTitle ? AppAdapter.TITLE_ROOM_DP : 12f)) * density + (long) rowsBelowDock * gridItemHeightPx;
+        float maxTileH = (gridHeightPx - reserved) - AppAdapter.ITEM_EXTRA_DP * density;
+        if (maxTileH <= 0) return w;
+        int byHeight = Math.round(maxTileH * AppAdapter.DESIGN_W_DP / AppAdapter.DESIGN_H_DP);
+        return Math.max(minW, Math.min(w, Math.max(Math.round(80f * density), byHeight)));
+    }
 }

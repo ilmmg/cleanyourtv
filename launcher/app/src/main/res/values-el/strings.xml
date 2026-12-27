@@ -101,6 +101,7 @@
     <string name="dock_edit_hint">Επιλέξτε τη θέση που θέλετε να αλλάξετε και πατήστε OK. Πατήστε Πίσω για ολοκλήρωση.</string>
     <string name="dock_edit_pick_app">Επιλέξτε την εφαρμογή που θέλετε να τοποθετήσετε και πατήστε OK. Πατήστε Πίσω για άλλη θέση.</string>
     <string name="tile_add_to_dock">Προσθήκη στη γραμμή εφαρμογών</string>
+    <string name="tile_remove_from_dock">Αφαίρεση από τη γραμμή εφαρμογών</string>
     <string name="tile_replace_in_dock">Αντικατάσταση με άλλη εφαρμογή</string>
     <string name="dock_edit_pick_place">Επιλέξτε τη θέση της εφαρμογής στη γραμμή και πατήστε OK. Πατήστε Πίσω για ακύρωση.</string>
     <string name="reorder">Αναδιάταξη εφαρμογών</string>
