@@ -17,17 +17,22 @@
         android:id="@+id/dreamContent"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:orientation="vertical">
+        android:orientation="vertical"
+        android:clipChildren="false">
 
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
-            android:baselineAligned="true">
+            android:baselineAligned="true"
+            android:clipChildren="false">
 
             <TextClock
+                android:id="@+id/dreamTime"
+                android:gravity="left"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:singleLine="true"
                 android:format12Hour="h:mm"
                 android:format24Hour="HH:mm"
                 android:textColor="#E6FFFFFF"
@@ -37,9 +42,12 @@
                 android:includeFontPadding="false" />
 
             <TextClock
+                android:id="@+id/dreamAmPm"
+                android:gravity="left"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="10dp"
+                android:singleLine="true"
                 android:format12Hour="a"
                 android:format24Hour=""
                 android:textColor="#99FFFFFF"
@@ -50,10 +58,13 @@
         </LinearLayout>
 
         <TextClock
+            android:id="@+id/dreamDate"
+            android:gravity="left"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="6dp"
             android:layout_marginTop="4dp"
+            android:singleLine="true"
             android:format12Hour="@string/date_format"
             android:format24Hour="@string/date_format"
             android:textColor="#8CFFFFFF"

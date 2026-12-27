@@ -5,6 +5,7 @@ import android.content.Context;
 import android.content.res.Resources;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Rect;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
@@ -13,8 +14,12 @@ import android.graphics.drawable.LayerDrawable;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.DisplayMetrics;
+import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 
 import java.io.File;
 import java.time.LocalDateTime;
@@ -67,11 +72,13 @@ final class ClockScene {
     private String order;
     private Map<String, Set<String>> moods;
     private String latitude, longitude;
+    /** clock_still: the clock held in the exact centre, clock and date on one axis, never moved. */
+    private boolean still;
 
     private final Runnable tick = new Runnable() {
         @Override
         public void run() {
-            moveClock();
+            if (!still) moveClock();
             shiftGlow();
             advanceWallpaper();
             handler.postDelayed(this, MOVE_MS);
@@ -125,6 +132,7 @@ final class ClockScene {
         } catch (RuntimeException e) {
             return;
         }
+        if (cfg.clockStill) holdStill(ClockFormat.is24(ctx, cfg.clockFormat));
         // clock_glow false: plain black behind the clock (OLED); the clock itself still moves every minute.
         glowOff = !cfg.clockGlow;
         if (glowOff) ambient.setBackground(null);
@@ -242,13 +250,61 @@ final class ClockScene {
         }).start();
     }
 
-    /** A random spot that keeps the whole clock on screen, with the glow centred behind it. */
+    /**
+     * clock_still: centre the date under the clock and drop the margins and the empty AM/PM slot that pull them
+     * off one axis, so the clock and date share the screen's vertical centre line.
+     */
+    private void holdStill(boolean is24) {
+        still = true;
+        ((LinearLayout) content).setGravity(Gravity.CENTER_HORIZONTAL);
+        View date = content.findViewById(R.id.dreamDate);
+        ((ViewGroup.MarginLayoutParams) date.getLayoutParams()).setMarginStart(0);
+        TextView amPm = content.findViewById(R.id.dreamAmPm);
+        amPm.setVisibility(is24 ? View.GONE : View.VISIBLE);
+        // Each new minute measures wrap_content dreamTime again, which lays out content even when its width
+        // stays the same: centre again on the new digits' ink without a TextWatcher (a TextWatcher makes the
+        // text Editable, swapping BoringLayout for a DynamicLayout that wraps under negative letterSpacing).
+        content.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            int want = amPm.getText().length() == 0 ? View.GONE : View.VISIBLE;
+            if (amPm.getVisibility() != want) amPm.post(() -> amPm.setVisibility(want));
+            placeClock();
+        });
+    }
+
+    /** The ink of a TextView's single line, in its own coordinates: digits leave a font's side bearings and ascent empty. */
+    private static Rect ink(TextView view) {
+        CharSequence text = view.getText();
+        if (view.getTransformationMethod() != null) text = view.getTransformationMethod().getTransformation(text, view);
+        Rect bounds = new Rect();
+        if (text.length() == 0 || view.getLayout() == null) return bounds;
+        view.getPaint().getTextBounds(text.toString(), 0, text.length(), bounds);
+        bounds.offset(view.getTotalPaddingLeft() + Math.round(view.getLayout().getLineLeft(0)), view.getBaseline());
+        return bounds;
+    }
+
+    /**
+     * clock_still: centre the clock's ink on the screen's vertical axis (the date already is), and the block from the
+     * top of the digits to the foot of the date on its horizontal one. Returns the y for content.
+     */
+    private float centreInk(View parent) {
+        TextView time = content.findViewById(R.id.dreamTime);
+        TextView date = content.findViewById(R.id.dreamDate);
+        View row = (View) time.getParent();
+        Rect t = ink(time), d = ink(date);
+        if (t.isEmpty() || d.isEmpty()) return Math.max(0, parent.getHeight() - content.getHeight()) / 2f;
+        row.setTranslationX(content.getWidth() / 2f - (row.getLeft() + time.getLeft() + t.exactCenterX()));
+        float top = row.getTop() + time.getTop() + t.top;
+        float bottom = date.getTop() + d.bottom;
+        return parent.getHeight() / 2f - (top + bottom) / 2f;
+    }
+
+    /** A random spot that keeps the whole clock on screen (clock_still: the centre), with the glow centred behind it. */
     private void placeClock() {
         View parent = (View) content.getParent();
         int maxX = Math.max(0, parent.getWidth() - content.getWidth());
         int maxY = Math.max(0, parent.getHeight() - content.getHeight());
-        float x = maxX * (0.1f + 0.8f * random.nextFloat());
-        float y = maxY * (0.1f + 0.8f * random.nextFloat());
+        float x = still ? maxX / 2f : maxX * (0.1f + 0.8f * random.nextFloat());
+        float y = still ? centreInk(parent) : maxY * (0.1f + 0.8f * random.nextFloat());
         content.setX(x);
         content.setY(y);
         if (parent.getWidth() > 0 && parent.getHeight() > 0) {
