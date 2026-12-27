@@ -125,21 +125,30 @@ public class DockSlotsTest {
     }
 
     @Test public void responsiveTilesGrowWhenAppsLeaveAndShrinkWhenAppsJoin() {
-        int w7 = DockSlots.responsiveTileWidthPx(1100, 0, 7, 0, 140, false, 1.33f);
-        int w6 = DockSlots.responsiveTileWidthPx(1100, 0, 6, 0, 140, false, 1.33f);
-        int w5 = DockSlots.responsiveTileWidthPx(1100, 0, 5, 0, 140, false, 1.33f);
-        int w4 = DockSlots.responsiveTileWidthPx(1100, 0, 4, 0, 140, false, 1.33f);
-        int w3 = DockSlots.responsiveTileWidthPx(1100, 0, 3, 0, 140, false, 1.33f);
+        int w7 = DockSlots.responsiveTileWidthPx(1100, 0, 7, 0, 145, 140, false, 1.33f);
+        int w6 = DockSlots.responsiveTileWidthPx(1100, 0, 6, 0, 145, 140, false, 1.33f);
+        int w5 = DockSlots.responsiveTileWidthPx(1100, 0, 5, 0, 145, 140, false, 1.33f);
+        int w4 = DockSlots.responsiveTileWidthPx(1100, 0, 4, 0, 145, 140, false, 1.33f);
+        int w3 = DockSlots.responsiveTileWidthPx(1100, 0, 3, 0, 145, 140, false, 1.33f);
         assertTrue(w7 < w6 && w6 < w5 && w5 < w4 && w4 < w3);
     }
 
     @Test public void tilesGapsAndBothEndsAlwaysFitTheWidthWithTheSameGap() {
         for (int n = 1; n <= 12; n++) {
-            int w = DockSlots.responsiveTileWidthPx(1100, 0, n, 0, 140, false, 1.33f);
+            int w = DockSlots.responsiveTileWidthPx(1100, 0, n, 0, 145, 140, false, 1.33f);
             assertTrue("n=" + n, n * w + (n + 1) * DockSlots.gapPx(w) <= 1100 + n);
         }
-        assertEquals(333, DockSlots.responsiveTileWidthPx(1100, 0, 1, 0, 140, false, 1.33f), 1);
-        assertEquals(333, DockSlots.responsiveTileWidthPx(1100, 0, 2, 0, 140, false, 1.33f), 1);
+        assertEquals(333, DockSlots.responsiveTileWidthPx(1100, 0, 1, 0, 145, 140, false, 1.33f), 1);
+        assertEquals(333, DockSlots.responsiveTileWidthPx(1100, 0, 2, 0, 145, 140, false, 1.33f), 1);
+    }
+
+    @Test public void responsiveDockNeverShrinksBelowGridTilesWhenRowsBelowAreTight() {
+        // 720p TV with rows_below_dock=3 leaves very little height, yet a 2-app dock must not turn smaller than grid tiles.
+        int gridW = 145;
+        int w2 = DockSlots.responsiveTileWidthPx(1104, 573, 2, 3, gridW, 140, false, 1.33f);
+        assertTrue("2-app dock should stay at least as wide as grid tiles, got " + w2, w2 >= gridW);
+        // Bottom offset grows when always_show_names is on for large tiles so the band clears the grid row below.
+        assertTrue(DockSlots.bottomOffsetPx(333, true, 1.33f) > DockSlots.bottomOffsetPx(333, false, 1.33f));
     }
 
     @Test public void responsiveTileShiftCentersWithoutOverlapForAnyCount() {
@@ -149,7 +158,7 @@ public class DockSlotsTest {
         for (int gridH : heights) {
             int inner = 1160;
             for (int n = 1; n <= 12; n++) {
-                int w = DockSlots.responsiveTileWidthPx(inner, gridH, n, gridH > 0 ? 2 : 0, 120, false, 1.33f);
+                int w = DockSlots.responsiveTileWidthPx(inner, gridH, n, gridH > 0 ? 2 : 0, 145, 120, false, 1.33f);
                 int gap = DockSlots.gapPx(w);
                 float cellW = inner / (float) n;
                 float[] lefts = new float[n];

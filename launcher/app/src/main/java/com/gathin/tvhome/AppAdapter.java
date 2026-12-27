@@ -562,7 +562,8 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     int dockTileWidthPx(int inner, int gridHeight, float density) {
         int gridW = tileWidthPx(inner, gridHeight, dockSize, rowsBelowDock, dockTitle, dockRow, density);
         return !responsiveDock || docked <= 0 ? gridW
-                : DockSlots.responsiveTileWidthPx(inner, gridHeight, docked, rowsBelowDock, itemHeightPx(tileHeightPx(gridW), density), dockTitle, density);
+                : DockSlots.responsiveTileWidthPx(inner, gridHeight, docked, rowsBelowDock,
+                        gridW, itemHeightPx(tileHeightPx(gridW), density), dockTitle, density);
     }
 
     @Override

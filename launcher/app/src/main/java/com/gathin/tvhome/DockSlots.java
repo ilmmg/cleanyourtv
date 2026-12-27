@@ -90,6 +90,16 @@ final class DockSlots {
     }
 
     /**
+     * DockDecoration's offset below a responsive dock tile: keeps breathing room under the band even when large
+     * dock tiles (1-3 apps) combine with {@code always_show_names}, where the band grows down over the labels.
+     */
+    static int bottomOffsetPx(int tileWidthPx, boolean showNames, float density) {
+        int base = Math.round(12 * density);
+        int extra = gapPx(tileWidthPx) + (showNames ? Math.round(22 * density) : 0) - Math.round(25 * density);
+        return Math.max(base, extra);
+    }
+
+    /**
      * Horizontal margin shift inside a GridLayoutManager cell of width {@code innerWidthPx / dockCount} so that
      * {@code dockCount} responsive dock tiles of width {@code tileWidthPx} sit centred across {@code innerWidthPx}
      * with {@link #gapPx(int)} between every pair. FrameLayout adds {@code leftMargin - rightMargin} directly
@@ -104,10 +114,11 @@ final class DockSlots {
     /**
      * Responsive dock tile width for {@code dockCount} apps across {@code innerWidthPx}: the widest at which the tiles, the
      * gaps between them and the same gap at both ends fit the width, at most 250dp (2 apps are not stretched to half a
-     * screen each), and within the vertical room the dock and the rows under it leave.
+     * screen each), and within the vertical room the dock and the rows under it leave, never shrinking below
+     * {@code gridTileWidthPx} when the width allows it.
      */
     static int responsiveTileWidthPx(int innerWidthPx, int gridHeightPx, int dockCount, int rowsBelowDock,
-                                     int gridItemHeightPx, boolean dockTitle, float density) {
+                                     int gridTileWidthPx, int gridItemHeightPx, boolean dockTitle, float density) {
         int maxW = Math.round(250f * density);
         int minW = Math.round(44f * density);
         if (innerWidthPx <= 0 || dockCount <= 0) return Math.round(AppAdapter.DESIGN_W_DP * density);
@@ -116,8 +127,9 @@ final class DockSlots {
         float reserved = (AppAdapter.DOCK_EXTRA_DP + AppAdapter.BOTTOM_ROOM_DP
                 + (dockTitle ? AppAdapter.TITLE_ROOM_DP : 12f)) * density + (long) rowsBelowDock * gridItemHeightPx;
         float maxTileH = (gridHeightPx - reserved) - AppAdapter.ITEM_EXTRA_DP * density;
-        if (maxTileH <= 0) return w;
+        if (maxTileH <= 0) return Math.min(w, Math.max(Math.round(80f * density), gridTileWidthPx));
         int byHeight = Math.round(maxTileH * AppAdapter.DESIGN_W_DP / AppAdapter.DESIGN_H_DP);
-        return Math.max(minW, Math.min(w, Math.max(Math.round(80f * density), byHeight)));
+        int floorW = Math.min(w, Math.max(Math.round(80f * density), gridTileWidthPx));
+        return Math.max(minW, Math.min(w, Math.max(floorW, byHeight)));
     }
 }

@@ -1567,6 +1567,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             return;
         }
         if (!beginReorder()) return;
+        dimOthers();
         focusTile(Math.max(0, Math.min(lastFocused, adapter.movableCount() - 1)));
         Toast.makeText(this, R.string.reorder_hint, Toast.LENGTH_LONG).show();
     }
@@ -1582,6 +1583,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (adapter.hasEmptySlots()) reloadTiles();   // every position must hold a tile that can move
         reordering = true;
         orderAtStart = adapter.movableKeys();
+        glassAccent = REORDER_ACCENT;
         glass.setAccent(REORDER_ACCENT);
         btnReorder.setActivated(true);
         return true;
@@ -1730,7 +1732,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         reordering = false;
         dimOthers();   // drop() ran while reordering was still on; restore full brightness now the mode is off
         adapter.setReordering(false);
-        glass.setAccent(festive ? festival.accentColor() : 0);
+        glassAccent = festive ? festival.accentColor() : 0;
+        glass.setAccent(glassAccent);
         btnReorder.setActivated(false);
         List<String> keys = adapter.movableKeys();
         List<String> before = orderAtStart;
@@ -1753,7 +1756,21 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 Toast.makeText(this, R.string.reorder_not_saved, Toast.LENGTH_SHORT).show();
             }
         }
-        if (tracksDock) reloadTiles();   // restore empty dock slots or recompute responsive dock layout
+        if (tracksDock) {
+            reloadTiles();   // restore empty dock slots or recompute responsive dock layout
+            restoreFocus();
+        } else {
+            grid.post(this::syncFocusedAccent);
+        }
+    }
+
+    /** Re-applies the focused tile's accent to the glass after reorder mode resets it. */
+    private void syncFocusedAccent() {
+        if (isDestroyed() || adapter.appCount() == 0) return;
+        int pos = Math.max(0, Math.min(lastFocused, adapter.appCount() - 1));
+        RecyclerView.ViewHolder vh = grid.findViewHolderForAdapterPosition(pos);
+        View card = vh == null ? null : vh.itemView.findViewById(R.id.card);
+        if (card != null && card.isFocused()) onTileFocused(pos, card);
     }
 
     /**
@@ -1833,7 +1850,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         int ds = dockSlots();
         int dockW = responsiveDock && ds > 0 ? adapter.dockTileWidthPx(inner, h, density) : tileW;
         int dItemH = AppAdapter.itemHeightPx(AppAdapter.tileHeightPx(dockW), density);
-        int dockExtra = responsiveDock && ds > 0 ? DockSlots.topOffsetPx(dockW, density) + (int) (12 * density)
+        int dockExtra = responsiveDock && ds > 0
+                ? DockSlots.topOffsetPx(dockW, density) + DockSlots.bottomOffsetPx(dockW, alwaysShowNames, density)
                 : (int) (AppAdapter.DOCK_EXTRA_DP * density);
         int dockH = dockRow && (!responsiveDock || ds > 0) ? dItemH + dockExtra : itemH;
         // Keep the hero below the header when the library is enabled on a short screen,
@@ -2030,9 +2048,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         glassTargetY = y;
         // Cinematic shelf: the highlight glows in the dock app's colour, plain white in the grid (and on the dock with
         // cinematic_white_focus). app_glow: every tile. In a single row every tile is the dock's kind.
+        // While reordering, keep REORDER_ACCENT so the mode stays clearly marked as focus moves.
         boolean coloured = (appGlow || cinematic && !cinematicWhiteFocus && (singleRow || position < ds)) && !festive;
         int accent = coloured ? adapter.ambientColorAt(position) : 0;
-        if ((cinematic || appGlow) && !festive && accent != glassAccent) {
+        if (!reordering && (cinematic || appGlow) && !festive && accent != glassAccent) {
             glassAccent = accent;
             glass.setAccent(accent);
         }
@@ -4140,19 +4159,23 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         Intent info = SystemSettings.appInfo(this, pkg);
         if (info != null) addSettingsMenuRow(rows, popup, R.string.library_app_info, () -> open(info));
         panel.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
-        popup.setWidth(Math.max((int) (200 * density), panel.getMeasuredWidth()));
-        // Dock tiles sit near the bottom of the screen: open the menu above the tile when it would not fit below.
+        int popupW = Math.max((int) (200 * density), panel.getMeasuredWidth());
+        popup.setWidth(popupW);
+        // Dock tiles sit near the bottom of the screen: open the menu above the tile when it would not fit below,
+        // and align to the tile's right edge on the last columns so the menu stays clear of the screen edge.
         int[] at = new int[2];
         card.getLocationInWindow(at);
-        int gap = (int) (10 * density), height = panel.getMeasuredHeight();
+        int gap = (int) (10 * density), height = panel.getMeasuredHeight(), margin = (int) (20 * density);
+        boolean alignEnd = at[0] + popupW > root.getWidth() - margin;
         if (at[1] + card.getHeight() + gap + height <= root.getHeight()) {
-            dropIn(popup, panel, card, Gravity.START);
+            dropIn(popup, panel, card, alignEnd ? Gravity.END : Gravity.START);
         } else {
+            int x = alignEnd ? Math.max(margin, at[0] + card.getWidth() - popupW) : Math.max(margin, at[0]);
             panel.setAlpha(0f);
             panel.setPivotY(height);
             panel.setScaleY(0.92f);
             panel.setTranslationY(8 * density);
-            popup.showAtLocation(root, Gravity.NO_GRAVITY, at[0], Math.max(0, at[1] - gap - height));
+            popup.showAtLocation(root, Gravity.NO_GRAVITY, x, Math.max(0, at[1] - gap - height));
             panel.animate().alpha(1f).scaleY(1f).translationY(0f).setDuration(220)
                     .setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f)).start();
         }

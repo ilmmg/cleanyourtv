@@ -82,9 +82,9 @@ public class DockDecoration extends RecyclerView.ItemDecoration {
                                @NonNull RecyclerView.State state) {
         int pos = parent.getChildAdapterPosition(view);
         if (pos >= 0 && (singleRow || pos < dockSize)) {
-            outRect.top = responsive ? DockSlots.topOffsetPx(view.findViewById(R.id.card).getLayoutParams().width, density)
-                    : (int) (6 * density);
-            outRect.bottom = (int) (12 * density);
+            int cardW = view.findViewById(R.id.card).getLayoutParams().width;
+            outRect.top = responsive ? DockSlots.topOffsetPx(cardW, density) : (int) (6 * density);
+            outRect.bottom = responsive ? DockSlots.bottomOffsetPx(cardW, namesRoom > 0, density) : (int) (12 * density);
         }
     }
 
